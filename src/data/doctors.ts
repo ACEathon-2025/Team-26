@@ -433,3 +433,41 @@ export const HOSPITAL_DEPARTMENTS = {
   "UDP009": ["General Medicine", "Surgery", "Gynecology", "Pediatrics", "Orthopedics"],
   "UDP010": ["General Medicine", "Surgery", "Gynecology", "Pediatrics"]
 };
+
+// Firestore integration functions
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+
+export const fetchDoctorsFromFirestore = async (): Promise<Doctor[]> => {
+  try {
+    const q = query(collection(db, 'doctors'), where('status', '==', 'active'));
+    const querySnapshot = await getDocs(q);
+    const doctors: Doctor[] = [];
+    querySnapshot.forEach((doc) => {
+      doctors.push({ id: doc.id, ...doc.data() } as Doctor);
+    });
+    return doctors;
+  } catch (error) {
+    console.error('Error fetching doctors from Firestore:', error);
+    return SAMPLE_DOCTORS; // Fallback to dummy data
+  }
+};
+
+export const fetchDoctorsByHospitalFromFirestore = async (hospitalId: string): Promise<Doctor[]> => {
+  try {
+    const q = query(
+      collection(db, 'doctors'),
+      where('hospitalId', '==', hospitalId),
+      where('status', '==', 'active')
+    );
+    const querySnapshot = await getDocs(q);
+    const doctors: Doctor[] = [];
+    querySnapshot.forEach((doc) => {
+      doctors.push({ id: doc.id, ...doc.data() } as Doctor);
+    });
+    return doctors;
+  } catch (error) {
+    console.error('Error fetching doctors by hospital from Firestore:', error);
+    return getDoctorsByHospital(hospitalId); // Fallback
+  }
+};

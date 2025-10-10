@@ -200,6 +200,48 @@ const AdminDashboard: React.FC = () => {
     return password;
   };
 
+  const addDoctorsForHospital = async (hospitalId: string, hospitalName: string): Promise<void> => {
+    try {
+      const doctorsForHospital = SAMPLE_DOCTORS.filter(doctor => doctor.hospitalId === hospitalId);
+
+      if (doctorsForHospital.length === 0) {
+        console.log(`ℹ️ No sample doctors found for hospital ${hospitalName} (${hospitalId})`);
+        return;
+      }
+
+      console.log(`👨‍⚕️ Adding ${doctorsForHospital.length} doctors for ${hospitalName}...`);
+
+      for (const doctor of doctorsForHospital) {
+        try {
+          // Check if doctor already exists
+          const existingDoctors = await getDocs(
+            query(collection(db, 'doctors'), where('id', '==', doctor.id))
+          );
+
+          if (!existingDoctors.empty) {
+            console.log(`Doctor ${doctor.doctorName} already exists, skipping...`);
+            continue;
+          }
+
+          // Create doctor record in Firestore
+          await setDoc(doc(db, 'doctors', doctor.id), {
+            ...doctor,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          });
+
+          console.log(`✅ Doctor record created: ${doctor.doctorName} (${doctor.specialization})`);
+        } catch (error) {
+          console.error(`❌ Error adding doctor ${doctor.doctorName}:`, error);
+        }
+      }
+
+      console.log(`✅ Doctors added successfully for ${hospitalName}`);
+    } catch (error) {
+      console.error(`❌ Error adding doctors for hospital ${hospitalName}:`, error);
+    }
+  };
+
   const addSingleHospital = async (hospital: any): Promise<{ added: boolean; skipped: boolean }> => {
     try {
       // Check if hospital already exists
@@ -254,6 +296,9 @@ const AdminDashboard: React.FC = () => {
 
       console.log(`✅ Hospital record created: ${hospital.hospitalName}`);
 
+      // Add doctors for this hospital
+      await addDoctorsForHospital(hospital.hospitalId, hospital.hospitalName);
+
       // Send welcome email
       try {
         await sendEmailNotification({
@@ -262,14 +307,14 @@ const AdminDashboard: React.FC = () => {
           html: `
           <h2>Welcome to MedConnect Udupi!</h2>
           <p>Your hospital <strong>${hospital.hospitalName}</strong> has been successfully added to our platform.</p>
-          
+
           <h3>Login Credentials:</h3>
           <ul>
             <li><strong>Hospital ID:</strong> ${hospital.hospitalId}</li>
             <li><strong>Email:</strong> ${hospital.email}</li>
             <li><strong>Password:</strong> ${hospital.password}</li>
           </ul>
-          
+
           <h3>Next Steps:</h3>
           <ol>
             <li>Login to your hospital dashboard using the credentials above</li>
@@ -277,9 +322,9 @@ const AdminDashboard: React.FC = () => {
             <li>Configure your services and availability</li>
             <li>Start receiving patient appointments</li>
           </ol>
-          
+
           <p>If you have any questions, please contact our support team.</p>
-          
+
           <p>Best regards,<br>MedConnect Udupi Team</p>
           `
         });
@@ -362,6 +407,9 @@ const AdminDashboard: React.FC = () => {
 
           console.log(`✅ Hospital record created: ${hospital.hospitalName}`);
           successCount++;
+
+          // Add doctors for this hospital
+          await addDoctorsForHospital(hospital.hospitalId, hospital.hospitalName);
 
           console.log(hospital)
 
@@ -572,7 +620,7 @@ const AdminDashboard: React.FC = () => {
         minimumPrice: application.minimumPrice,
         timing: application.timing,
         daysAvailable: application.daysAvailable,
-        status: 'approved',
+        status: 'active',
         approvedAt: new Date(),
         hospitalId,
         password,

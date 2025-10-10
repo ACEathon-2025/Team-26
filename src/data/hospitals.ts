@@ -20,6 +20,8 @@ export interface Hospital {
   emergencyAvailable: boolean;
   operatingHours: string;
   priceRange: string;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 // Mangalore Hospitals
@@ -446,4 +448,42 @@ export const getHospitalsBySpecialty = (specialty: string): Hospital[] => {
 
 export const getEmergencyHospitals = (): Hospital[] => {
   return ALL_HOSPITALS.filter(hospital => hospital.emergencyAvailable);
+};
+
+// Firestore integration functions
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+
+export const fetchHospitalsFromFirestore = async (): Promise<Hospital[]> => {
+  try {
+    const q = query(collection(db, 'hospitals'), where('status', '==', 'active'));
+    const querySnapshot = await getDocs(q);
+    const hospitals: Hospital[] = [];
+    querySnapshot.forEach((doc) => {
+      hospitals.push({ id: doc.id, ...doc.data() } as Hospital);
+    });
+    return hospitals;
+  } catch (error) {
+    console.error('Error fetching hospitals from Firestore:', error);
+    return ALL_HOSPITALS; // Fallback to dummy data
+  }
+};
+
+export const fetchHospitalsByRegionFromFirestore = async (region: 'Mangalore' | 'Udupi'): Promise<Hospital[]> => {
+  try {
+    const q = query(
+      collection(db, 'hospitals'),
+      where('status', '==', 'active'),
+      where('region', '==', region)
+    );
+    const querySnapshot = await getDocs(q);
+    const hospitals: Hospital[] = [];
+    querySnapshot.forEach((doc) => {
+      hospitals.push({ id: doc.id, ...doc.data() } as Hospital);
+    });
+    return hospitals;
+  } catch (error) {
+    console.error('Error fetching hospitals by region from Firestore:', error);
+    return getHospitalsByRegion(region); // Fallback
+  }
 };

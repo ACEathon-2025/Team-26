@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { MapPin, Phone, Clock, Star, Navigation, Heart, Shield, Users, Filter } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ALL_HOSPITALS, type Hospital } from "@/data/hospitals";
+import { type Hospital } from "@/data/hospitals";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 
@@ -30,25 +30,25 @@ export const HospitalSelector = ({ selectedHospital, onSelectHospital, userLocat
   console.log("HospitalSelector rendered with:", { selectedHospital, hospitals: hospitals.length, isLoading });
 
   useEffect(() => {
-    // Use local hospital data for now, can be replaced with Firestore data later
-    setHospitals(ALL_HOSPITALS);
-    setIsLoading(false);
-    
-    // Optional: Also listen to Firestore for any additional hospitals
-    // const hospitalsQuery = query(
-    //   collection(db, 'hospitals'),
-    //   where('status', '==', 'active')
-    // );
-    
-    // const unsubscribe = onSnapshot(hospitalsQuery, (snapshot) => {
-    //   const firestoreHospitals = snapshot.docs.map(doc => ({
-    //     id: doc.id,
-    //     ...doc.data()
-    //   })) as Hospital[];
-    //   setHospitals([...ALL_HOSPITALS, ...firestoreHospitals]);
-    // });
+    // Fetch hospital data from Firestore collection 'hospitals'
+    const hospitalsQuery = query(
+      collection(db, 'hospitals'),
+      where('status', '==', 'active')
+    );
 
-    // return () => unsubscribe();
+    const unsubscribe = onSnapshot(hospitalsQuery, (snapshot) => {
+      const firestoreHospitals = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as Hospital[];
+      setHospitals(firestoreHospitals);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching hospitals:", error);
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const filteredHospitals = hospitals.filter(hospital => {

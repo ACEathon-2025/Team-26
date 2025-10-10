@@ -99,9 +99,6 @@ const DEPARTMENTS = [
   { id: "general", name: "General Medicine", icon: "🩺", color: "text-gray-500", bgColor: "bg-gray-50" }
 ];
 
-// Using the comprehensive hospital data from hospitals.ts
-const HOSPITALS: Hospital[] = ALL_HOSPITALS;
-
 // Enhanced doctor data with hospital associations (fallback data)
 const DOCTORS: Record<string, Doctor[]> = {
   emergency: [
@@ -170,6 +167,10 @@ interface EnhancedBookingFlowProps {
 export const EnhancedBookingFlow = ({ selectedHospital, onBookingComplete, onHospitalSelect }: EnhancedBookingFlowProps) => {
   const { currentUser } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
+
+  // State for hospitals fetched from Firestore
+  const [hospitals, setHospitals] = useState<Hospital[]>([]);
+  const [loadingHospitals, setLoadingHospitals] = useState(true);
   
   const [bookingData, setBookingData] = useState<BookingData>({
     hospitalname: selectedHospital || null,
@@ -201,6 +202,35 @@ export const EnhancedBookingFlow = ({ selectedHospital, onBookingComplete, onHos
   // State to control auto-advance behavior
   const [autoAdvanceEnabled, setAutoAdvanceEnabled] = useState(true);
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(false);
+
+  // Fetch hospitals from Firestore on component mount
+  useEffect(() => {
+    const fetchHospitals = async () => {
+      try {
+        setLoadingHospitals(true);
+        const q = query(collection(db, "hospital_applications"), where("status", "==", "z"));
+        const querySnapshot = await getDocs(q);
+        console.log("Fetched hospitals from Firestore:", querySnapshot.size);
+        
+        const hospitalsData: Hospital[] = [];
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          console.log("Hospital doc data:", data);
+          hospitalsData.push({ id: doc.id, ...data } as Hospital);
+        });
+        setHospitals(hospitalsData);
+        console.log("Processed hospitals:", hospitalsData);
+      } catch (error) {
+        console.error("Error fetching hospitals:", error);
+        // Fallback to hardcoded data if Firestore fails
+        setHospitals(ALL_HOSPITALS);
+      } finally {
+        setLoadingHospitals(false);
+      }
+    };
+
+    fetchHospitals();
+  }, []);
 
   // Debug logging
   console.log("EnhancedBookingFlow rendered with:", { selectedHospital, currentStep, bookingData: bookingData.hospitalname });
@@ -513,7 +543,7 @@ export const EnhancedBookingFlow = ({ selectedHospital, onBookingComplete, onHos
           patientName: patientProfile?.fullName || "Unknown",
           hospitalId: bookingData.hospitalname.id,
           hospitalName: bookingData.hospitalname.hospitalName,
-          department: departmentName,
+          department: bookingData.department,
           doctorId: selectedDoctor?.id,
           doctorName: selectedDoctor?.name,
           appointmentType: bookingData.appointmentType,
@@ -765,7 +795,7 @@ export const EnhancedBookingFlow = ({ selectedHospital, onBookingComplete, onHos
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {HOSPITALS.map((hospital) => (
+              {hospitals.map((hospital) => (
                 <Card
                   key={hospital.id}
                   className={`cursor-pointer transition-all hover:shadow-md ${

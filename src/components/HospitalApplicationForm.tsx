@@ -138,7 +138,7 @@ const HospitalApplicationForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!validateForm()) return;
 
     setIsSubmitting(true);
@@ -151,9 +151,9 @@ const HospitalApplicationForm: React.FC = () => {
       };
 
       await addDoc(collection(db, 'hospital_applications'), applicationData);
-      
+
       toast.success('Application submitted successfully! You will receive an email with approval status.');
-      
+
       // Reset form
       setFormData({
         hospitalName: '',
@@ -166,9 +166,21 @@ const HospitalApplicationForm: React.FC = () => {
         daysAvailable: [],
         additionalInfo: ''
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error submitting application:', error);
-      toast.error('Failed to submit application. Please try again.');
+
+      // More specific error handling
+      let errorMessage = 'Failed to submit application. Please try again.';
+
+      if (error.code === 'permission-denied') {
+        errorMessage = 'Permission denied. Please make sure you are logged in with appropriate permissions.';
+      } else if (error.code === 'unavailable') {
+        errorMessage = 'Service temporarily unavailable. Please try again in a moment.';
+      } else if (error.code === 'network-request-failed') {
+        errorMessage = 'Network error. Please check your connection and try again.';
+      }
+
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
